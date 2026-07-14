@@ -5,9 +5,11 @@ import {
   type CompileError,
   type CompileStats,
   type MeshData,
+  type ProjectChatMessage,
   type Theme
 } from '@shared/types'
 import { compiler } from '../engine/compiler'
+import { meshToBinaryStl } from '../engine/stl'
 
 const THEME_KEY = 'vibecad.theme'
 const USER_EDIT_DEBOUNCE_MS = 400
@@ -128,6 +130,11 @@ interface AppState {
   chatFinished: () => void
   chatFailed: (message: string) => void
   setSettingsOpen: (open: boolean) => void
+
+  /* Archivos */
+  saveProject: () => Promise<void>
+  openProject: () => Promise<void>
+  exportStl: () => Promise<void>
 }
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
@@ -306,7 +313,31 @@ export const useAppStore = create<AppState>((set, get) => ({
     }))
   },
 
-  setSettingsOpen: (open) => set({ settingsOpen: open })
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
+
+  /* ---- Archivos ---- */
+
+  saveProject: async () => {
+    const { code, chatItems } = get()
+    const saved = await window.vibecad.saveProject({ code, chat: serializeChat(chatItems) })
+    if (saved) document.title = `vibeCAD — ${saved.name}`
+  },
+
+  openProject: async () => {
+    const project = await window.vibecad.openProject()
+    if (!project) return
+    // La conversación del main se reinicia: el próximo turno parte del código cargado
+    await window.vibecad.resetChat()
+    set({ chatItems: deserializeChat(project.chat), chatBusy: false })
+    get().setCode(project.code, 'file')
+    document.title = `vibeCAD — ${project.name}`
+  },
+
+  exportStl: async () => {
+    const { meshData } = get()
+    if (!meshData) return
+    await window.vibecad.exportStl(meshToBinaryStl(meshData))
+  }
 }))
 
 let chatItemSeq = 0
@@ -318,6 +349,26 @@ function closeStreaming(items: ChatItem[]): ChatItem[] {
     return [...items.slice(0, -1), { ...last, streaming: false }]
   }
   return items
+}
+
+/** Conversación → formato del archivo .vibecad (los errores no se guardan). */
+function serializeChat(items: ChatItem[]): ProjectChatMessage[] {
+  const out: ProjectChatMessage[] = []
+  for (const item of items) {
+    if (item.kind === 'user' || item.kind === 'assistant') out.push({ kind: item.kind, text: item.text })
+    else if (item.kind === 'tool') out.push({ kind: 'tool', text: item.explanation })
+  }
+  return out
+}
+
+function deserializeChat(chat: ProjectChatMessage[]): ChatItem[] {
+  return chat.map((m) =>
+    m.kind === 'tool'
+      ? { id: ++chatItemSeq, kind: 'tool' as const, explanation: m.text }
+      : m.kind === 'assistant'
+        ? { id: ++chatItemSeq, kind: 'assistant' as const, text: m.text, streaming: false }
+        : { id: ++chatItemSeq, kind: 'user' as const, text: m.text }
+  )
 }
 
 // Aplica el tema inicial en cuanto se carga el store

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ChatProviderType } from '@shared/types'
+import { CLAUDE_MODELS, type ChatProviderType, type ClaudeModelId } from '@shared/types'
 import { useAppStore } from '../store/appStore'
 
 type TestState = { kind: 'idle' } | { kind: 'testing' } | { kind: 'ok' } | { kind: 'error'; message: string }
@@ -13,13 +13,16 @@ export default function SettingsDialog(): React.JSX.Element | null {
   const open = useAppStore((s) => s.settingsOpen)
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen)
   const [provider, setProviderState] = useState<ChatProviderType>('api')
+  const [model, setModelState] = useState<ClaudeModelId>('claude-opus-4-8')
   const [key, setKey] = useState('')
   const [test, setTest] = useState<TestState>({ kind: 'idle' })
   const [saving, setSaving] = useState(false)
 
-  // Cargar el proveedor configurado al abrir el diálogo
+  // Cargar la configuración al abrir el diálogo
   useEffect(() => {
-    if (open) void window.vibecad.getProvider().then(setProviderState)
+    if (!open) return
+    void window.vibecad.getProvider().then(setProviderState)
+    void window.vibecad.getModel().then(setModelState)
   }, [open])
 
   if (!open) return null
@@ -90,6 +93,26 @@ export default function SettingsDialog(): React.JSX.Element | null {
 
         {provider === 'api' && (
           <>
+            <label className="dialog-label" htmlFor="model-select" style={{ marginTop: 14 }}>
+              Modelo
+            </label>
+            <select
+              id="model-select"
+              className="dialog-input"
+              value={model}
+              onChange={(e) => {
+                const next = e.target.value as ClaudeModelId
+                setModelState(next)
+                void window.vibecad.setModel(next) // se aplica al momento
+              }}
+            >
+              {CLAUDE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+
             <label className="dialog-label" htmlFor="api-key-input" style={{ marginTop: 14 }}>
               API key de Anthropic
             </label>

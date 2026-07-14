@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { useAppStore } from '../store/appStore'
 
 /**
- * Barra superior: undo/redo de versiones compiladas y toggle de tema.
- * Dentro de Monaco, Ctrl+Z es el undo nativo del editor (por pulsaciones);
- * fuera de él, Ctrl+Z/Ctrl+Y operan sobre el historial de versiones.
+ * Barra superior: archivos (abrir/guardar/exportar), undo/redo de versiones
+ * compiladas, toggles de paneles y tema.
+ * Atajos: Ctrl+O abrir · Ctrl+S guardar · Ctrl+E exportar STL · Ctrl+Z/Y
+ * (fuera de Monaco) historial de versiones.
  */
 export default function Toolbar(): React.JSX.Element {
   const theme = useAppStore((s) => s.theme)
@@ -17,19 +18,42 @@ export default function Toolbar(): React.JSX.Element {
   const editorVisible = useAppStore((s) => s.editorVisible)
   const toggleChatPanel = useAppStore((s) => s.toggleChatPanel)
   const toggleEditorPanel = useAppStore((s) => s.toggleEditorPanel)
+  const hasMesh = useAppStore((s) => s.meshData !== null)
+  const openProject = useAppStore((s) => s.openProject)
+  const saveProject = useAppStore((s) => s.saveProject)
+  const exportStl = useAppStore((s) => s.exportStl)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (!(e.ctrlKey || e.metaKey)) return
+      const key = e.key.toLowerCase()
+      const state = useAppStore.getState()
+
+      // Atajos de archivo: funcionan también con el foco en el editor
+      if (key === 'o') {
+        e.preventDefault()
+        void state.openProject()
+        return
+      }
+      if (key === 's') {
+        e.preventDefault()
+        void state.saveProject()
+        return
+      }
+      if (key === 'e') {
+        e.preventDefault()
+        void state.exportStl()
+        return
+      }
+
       // Con el foco en el editor manda el undo nativo de Monaco
       if (e.target instanceof Element && e.target.closest('.editor-panel')) return
-      const key = e.key.toLowerCase()
       if (key === 'z' && !e.shiftKey) {
         e.preventDefault()
-        useAppStore.getState().undo()
+        state.undo()
       } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
         e.preventDefault()
-        useAppStore.getState().redo()
+        state.redo()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -42,6 +66,22 @@ export default function Toolbar(): React.JSX.Element {
         vibe<span className="brand-accent">CAD</span>
       </div>
       <div className="toolbar-group">
+        <button className="icon-button" onClick={() => void openProject()} title="Abrir proyecto — Ctrl+O">
+          📂
+        </button>
+        <button className="icon-button" onClick={() => void saveProject()} title="Guardar proyecto — Ctrl+S">
+          💾
+        </button>
+        <button
+          className="icon-button"
+          onClick={() => void exportStl()}
+          disabled={!hasMesh}
+          title="Exportar STL para impresión 3D — Ctrl+E"
+        >
+          ⬇
+        </button>
+      </div>
+      <div className="toolbar-group">
         <button
           className="icon-button"
           onClick={undo}
@@ -50,12 +90,7 @@ export default function Toolbar(): React.JSX.Element {
         >
           ↶
         </button>
-        <button
-          className="icon-button"
-          onClick={redo}
-          disabled={!canRedo}
-          title="Rehacer — Ctrl+Y"
-        >
+        <button className="icon-button" onClick={redo} disabled={!canRedo} title="Rehacer — Ctrl+Y">
           ↷
         </button>
       </div>

@@ -7,13 +7,15 @@ import { app, safeStorage } from 'electron'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 
-import type { ChatProviderType } from '@shared/types'
+import { CLAUDE_MODEL_ID, CLAUDE_MODELS, type ChatProviderType, type ClaudeModelId } from '@shared/types'
 
 interface SettingsFile {
   /** API key cifrada con safeStorage, en base64 */
   apiKeyEncrypted?: string
   /** Proveedor de chat: API de Anthropic o Claude Code local (suscripción) */
   provider?: ChatProviderType
+  /** Modelo del proveedor API */
+  model?: ClaudeModelId
 }
 
 function settingsPath(): string {
@@ -64,4 +66,14 @@ export function getProvider(): ChatProviderType {
 
 export function setProvider(provider: ChatProviderType): void {
   writeSettings({ ...readSettings(), provider })
+}
+
+export function getModel(): ClaudeModelId {
+  const saved = readSettings().model
+  return CLAUDE_MODELS.some((m) => m.id === saved) ? (saved as ClaudeModelId) : CLAUDE_MODEL_ID
+}
+
+export function setModel(model: ClaudeModelId): void {
+  if (!CLAUDE_MODELS.some((m) => m.id === model)) return
+  writeSettings({ ...readSettings(), model })
 }

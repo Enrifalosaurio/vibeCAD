@@ -40,6 +40,11 @@ export function cancelChat(): void {
   currentAbort?.abort()
 }
 
+/** Descarta la sesión en curso (p. ej. al abrir un proyecto). */
+export function resetConversation(): void {
+  sessionId = null
+}
+
 /** Directorio de trabajo vacío: el agente no debe ver ficheros del usuario. */
 function sandboxCwd(): string {
   const dir = join(app.getPath('userData'), 'claude-sandbox')

@@ -11,7 +11,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { app, type BrowserWindow } from 'electron'
-import { CLAUDE_MODEL_ID, IPC, type ChatSendPayload } from '@shared/types'
+import { IPC, type ChatSendPayload } from '@shared/types'
 import {
   SYSTEM_PROMPT,
   TOOL_NAME,
@@ -22,7 +22,7 @@ import {
   formatUserTurn
 } from './prompt'
 import { applyCodeInRenderer } from './applyBridge'
-import { getApiKey } from './settings'
+import { getApiKey, getModel } from './settings'
 
 const MAX_TOOL_TURNS = 8
 const MAX_TOKENS = 64000
@@ -69,7 +69,7 @@ export async function testApiKey(key?: string): Promise<{ ok: boolean; error?: s
   const candidate = key?.trim() || getApiKey()
   if (!candidate) return { ok: false, error: 'No hay ninguna API key' }
   try {
-    await new Anthropic({ apiKey: candidate }).models.retrieve(CLAUDE_MODEL_ID)
+    await new Anthropic({ apiKey: candidate }).models.retrieve(getModel())
     return { ok: true }
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) return { ok: false, error: 'API key inválida' }
@@ -80,6 +80,11 @@ export async function testApiKey(key?: string): Promise<{ ok: boolean; error?: s
 
 export function cancelChat(): void {
   currentAbort?.abort()
+}
+
+/** Descarta el historial (p. ej. al abrir un proyecto). */
+export function resetConversation(): void {
+  conversation = []
 }
 
 function describeApiError(err: unknown): string {
@@ -117,7 +122,7 @@ export async function handleChatSend(win: BrowserWindow, payload: ChatSendPayloa
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn++) {
       const stream = anthropic.messages.stream(
         {
-          model: CLAUDE_MODEL_ID,
+          model: getModel(),
           max_tokens: MAX_TOKENS,
           thinking: { type: 'adaptive' },
           system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
