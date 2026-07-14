@@ -40,7 +40,17 @@ const api: VibecadApi = {
 
   // Proveedor de chat
   getProvider: () => ipcRenderer.invoke(IPC.PROVIDER_GET),
-  setProvider: (provider) => ipcRenderer.invoke(IPC.PROVIDER_SET, provider)
+  setProvider: (provider) => ipcRenderer.invoke(IPC.PROVIDER_SET, provider),
+
+  // Modelo (proveedor API)
+  getModel: () => ipcRenderer.invoke(IPC.MODEL_GET),
+  setModel: (model) => ipcRenderer.invoke(IPC.MODEL_SET, model),
+
+  // Archivos
+  openProject: () => ipcRenderer.invoke(IPC.FILE_OPEN_PROJECT),
+  saveProject: (payload) => ipcRenderer.invoke(IPC.FILE_SAVE_PROJECT, payload),
+  exportStl: (stl) => ipcRenderer.invoke(IPC.FILE_EXPORT_STL, stl),
+  resetChat: () => ipcRenderer.invoke(IPC.CHAT_RESET)
 }
 
 contextBridge.exposeInMainWorld('vibecad', api)

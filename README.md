@@ -35,7 +35,7 @@ Unidades en mm, eje Z hacia arriba. DSL completo: primitivas (`box`, `cylinder`,
 | 3D | three.js + react-three-fiber |
 | Geometría CSG | manifold-3d (WASM) |
 | Editor de código | Monaco |
-| IA | Claude API (`@anthropic-ai/sdk`), modelo `claude-opus-4-8` |
+| IA | Claude API (`@anthropic-ai/sdk`) o Claude Code local (`@anthropic-ai/claude-agent-sdk`) |
 
 ## Desarrollo
 
@@ -45,10 +45,14 @@ Requisitos: Node.js 20+.
 npm install
 npm run dev        # arranca la app en modo desarrollo
 npm run typecheck  # comprobación de tipos
-npm run build      # empaquetado con electron-builder
+npm run build      # compila main/preload/renderer a out/
+npm run package    # genera AppImage y .deb en release/
 ```
 
-Para usar el chat necesitas una [API key de Anthropic](https://platform.claude.com/): se introduce en Ajustes dentro de la app y se guarda cifrada localmente (Electron `safeStorage`); nunca sale de tu máquina salvo hacia la API de Anthropic.
+Para usar el chat hay dos modalidades (seleccionables en Ajustes):
+
+- **API de Anthropic**: con tu [API key](https://platform.claude.com/); se guarda cifrada localmente (Electron `safeStorage`) y nunca sale de tu máquina salvo hacia la API de Anthropic. Modelo configurable (Opus 4.8 por defecto).
+- **Claude Code local** (uso personal): usa la sesión de Claude Code de tu equipo y los límites de tu suscripción Pro/Max. Requiere haber iniciado sesión con `claude` en una terminal.
 
 ## Arquitectura (resumen)
 

@@ -11,8 +11,17 @@ export interface AppInfo {
   platform: string
 }
 
-/** Modelo de Claude usado por el chat (selector configurable en M5). */
+/** Modelo por defecto del proveedor API. */
 export const CLAUDE_MODEL_ID = 'claude-opus-4-8'
+
+/** Modelos seleccionables en Ajustes (solo aplican al proveedor API). */
+export const CLAUDE_MODELS = [
+  { id: 'claude-opus-4-8', label: 'Claude Opus 4.8 — el más capaz (por defecto)' },
+  { id: 'claude-sonnet-5', label: 'Claude Sonnet 5 — equilibrio velocidad/calidad' },
+  { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5 — rápido y económico' }
+] as const
+
+export type ClaudeModelId = (typeof CLAUDE_MODELS)[number]['id']
 
 /**
  * Proveedor del chat:
@@ -40,8 +49,41 @@ export const IPC = {
   APIKEY_HAS: 'apikey:has',
   // Proveedor de chat
   PROVIDER_GET: 'provider:get',
-  PROVIDER_SET: 'provider:set'
+  PROVIDER_SET: 'provider:set',
+  // Modelo (proveedor API)
+  MODEL_GET: 'model:get',
+  MODEL_SET: 'model:set',
+  // Archivos
+  FILE_OPEN_PROJECT: 'file:open-project',
+  FILE_SAVE_PROJECT: 'file:save-project',
+  FILE_EXPORT_STL: 'file:export-stl',
+  // Reinicia la conversación del main (al abrir un proyecto)
+  CHAT_RESET: 'chat:reset'
 } as const
+
+/* ---- Proyecto .vibecad ---- */
+
+export const PROJECT_FILE_VERSION = 1
+
+/** Mensaje de chat serializado en el archivo de proyecto. */
+export interface ProjectChatMessage {
+  kind: 'user' | 'assistant' | 'tool'
+  text: string
+}
+
+export interface ProjectFile {
+  version: typeof PROJECT_FILE_VERSION
+  /** Nombre visible (por defecto, el nombre del archivo sin extensión) */
+  name: string
+  code: string
+  chat: ProjectChatMessage[]
+  savedAt: string
+}
+
+export interface SaveProjectPayload {
+  code: string
+  chat: ProjectChatMessage[]
+}
 
 /* ---- Chat con Claude ---- */
 
@@ -99,6 +141,14 @@ export interface VibecadApi {
   // Proveedor de chat
   getProvider: () => Promise<ChatProviderType>
   setProvider: (provider: ChatProviderType) => Promise<void>
+  // Modelo (proveedor API)
+  getModel: () => Promise<ClaudeModelId>
+  setModel: (model: ClaudeModelId) => Promise<void>
+  // Archivos
+  openProject: () => Promise<ProjectFile | null>
+  saveProject: (payload: SaveProjectPayload) => Promise<{ name: string } | null>
+  exportStl: (stl: ArrayBuffer) => Promise<boolean>
+  resetChat: () => Promise<void>
 }
 
 /* ---- Compilación del modelo (worker CSG) ---- */
