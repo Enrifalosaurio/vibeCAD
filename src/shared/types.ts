@@ -21,6 +21,36 @@ export interface VibecadApi {
   getAppInfo: () => Promise<AppInfo>
 }
 
+/* ---- Compilación del modelo (worker CSG) ---- */
+
+/** Malla triangular lista para renderizar o exportar. */
+export interface MeshData {
+  /** xyz intercalado, 3 floats por vértice */
+  positions: Float32Array
+  /** 3 índices por triángulo */
+  indices: Uint32Array
+}
+
+export interface CompileStats {
+  triangles: number
+  vertices: number
+  /** Duración de la evaluación + CSG en ms */
+  ms: number
+  /** Caja envolvente en mm */
+  bbox: { min: [number, number, number]; max: [number, number, number] }
+}
+
+export interface CompileError {
+  message: string
+  /** Línea 1-based dentro del código del usuario, si se pudo mapear */
+  line?: number
+  column?: number
+}
+
+export type CompileResult =
+  | { ok: true; mesh: MeshData; stats: CompileStats }
+  | { ok: false; error: CompileError }
+
 /** Código de modelo por defecto que se muestra al arrancar. */
 export const DEFAULT_MODEL_CODE = `// vibeCAD — modelo paramétrico (unidades: mm, eje Z hacia arriba)
 const base = box(60, 40, 10);
