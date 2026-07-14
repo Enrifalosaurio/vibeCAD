@@ -1,11 +1,23 @@
+import { useAppStore } from '../store/appStore'
+
 /**
  * Panel de chat con Claude.
- * M1: placeholder visual. La integración real llega en el hito M4.
+ * Placeholder visual hasta el hito M4 (integración real).
  */
 export default function ChatPanel(): React.JSX.Element {
+  const toggleChatPanel = useAppStore((s) => s.toggleChatPanel)
+
   return (
     <aside className="panel chat-panel">
-      <div className="panel-header">Chat</div>
+      <div className="panel-header">
+        <span>Chat</span>
+        <div className="spacer" />
+        <div className="header-controls">
+          <button className="mini-button" onClick={toggleChatPanel} title="Ocultar chat">
+            ✕
+          </button>
+        </div>
+      </div>
       <div className="chat-messages">
         <div className="chat-empty">
           <div className="chat-empty-icon">✳</div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Editor, { type OnMount } from '@monaco-editor/react'
 import { monaco, MONACO_THEMES } from '../monaco/setup'
-import { useAppStore } from '../store/appStore'
+import { EDITOR_FONT_DEFAULT, useAppStore } from '../store/appStore'
 
 type IStandaloneCodeEditor = Parameters<OnMount>[0]
 
@@ -12,13 +12,18 @@ const MARKER_OWNER = 'vibecad'
  * - Escribir recompila con debounce (gestionado por el store).
  * - Los errores de compilación se muestran como markers en su línea.
  * - Cambios externos (Claude, undo, abrir archivo) se reflejan vía `value`.
+ * - Zoom con los botones A−/A+ o Ctrl+rueda (persistido).
  */
 export default function CodeEditor(): React.JSX.Element {
   const code = useAppStore((s) => s.code)
   const theme = useAppStore((s) => s.theme)
   const compileError = useAppStore((s) => s.compileError)
   const setCode = useAppStore((s) => s.setCode)
+  const fontSize = useAppStore((s) => s.editorFontSize)
+  const adjustEditorFont = useAppStore((s) => s.adjustEditorFont)
+  const toggleEditorPanel = useAppStore((s) => s.toggleEditorPanel)
   const editorRef = useRef<IStandaloneCodeEditor | null>(null)
+  const containerRef = useRef<HTMLDivElement | null>(null)
 
   const handleMount: OnMount = (editor) => {
     editorRef.current = editor
@@ -45,10 +50,44 @@ export default function CodeEditor(): React.JSX.Element {
     }
   }, [compileError])
 
+  // Ctrl+rueda sobre el editor = zoom (listener nativo para poder preventDefault)
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent): void => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      useAppStore.getState().adjustEditorFont(e.deltaY < 0 ? 1 : -1)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
   return (
     <aside className="panel editor-panel">
-      <div className="panel-header">Código del modelo</div>
-      <div className="editor-container">
+      <div className="panel-header">
+        <span>Código del modelo</span>
+        <div className="spacer" />
+        <div className="header-controls">
+          <button className="mini-button" onClick={() => adjustEditorFont(-1)} title="Reducir texto (Ctrl+rueda)">
+            A−
+          </button>
+          <button
+            className="mini-button"
+            onClick={() => adjustEditorFont('reset')}
+            title="Restablecer tamaño de texto"
+          >
+            {fontSize === EDITOR_FONT_DEFAULT ? 'A' : `${Math.round(fontSize)}px`}
+          </button>
+          <button className="mini-button" onClick={() => adjustEditorFont(1)} title="Aumentar texto (Ctrl+rueda)">
+            A+
+          </button>
+          <button className="mini-button" onClick={toggleEditorPanel} title="Ocultar editor">
+            ✕
+          </button>
+        </div>
+      </div>
+      <div className="editor-container" ref={containerRef}>
         <Editor
           language="javascript"
           value={code}
@@ -59,7 +98,7 @@ export default function CodeEditor(): React.JSX.Element {
           }}
           options={{
             minimap: { enabled: false },
-            fontSize: 12.5,
+            fontSize,
             lineNumbersMinChars: 3,
             folding: false,
             scrollBeyondLastLine: false,
