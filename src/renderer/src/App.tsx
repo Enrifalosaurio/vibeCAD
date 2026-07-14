@@ -4,6 +4,8 @@ import Toolbar from './components/Toolbar'
 import ChatPanel from './components/ChatPanel'
 import Viewport from './components/Viewport'
 import CodeEditor from './components/CodeEditor'
+import SettingsDialog from './components/SettingsDialog'
+import { initChatBridge } from './chatBridge'
 import { useAppStore } from './store/appStore'
 
 const LAYOUT_KEY = 'vibecad.layout'
@@ -26,10 +28,11 @@ export default function App(): React.JSX.Element {
   const chatVisible = useAppStore((s) => s.chatVisible)
   const editorVisible = useAppStore((s) => s.editorVisible)
 
-  // Compila el modelo inicial al arrancar la app
+  // Compila el modelo inicial y conecta los eventos del chat al arrancar
   useEffect(() => {
     const { code, compileNow } = useAppStore.getState()
     void compileNow(code)
+    return initChatBridge()
   }, [])
 
   return (
@@ -64,6 +67,7 @@ export default function App(): React.JSX.Element {
           )}
         </Group>
       </div>
+      <SettingsDialog />
     </div>
   )
 }
