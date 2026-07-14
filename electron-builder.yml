@@ -26,4 +26,16 @@ linux:
   icon: resources/icon.png
   synopsis: Editor CAD paramétrico para vibecoding con Claude
 
+# Instalador de Windows (se compila en el runner windows-latest del workflow
+# de release: el binario nativo del Agent SDK es una dependencia por SO)
+win:
+  target:
+    - nsis
+  icon: resources/icon.png
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}.${ext}
+
 npmRebuild: false
