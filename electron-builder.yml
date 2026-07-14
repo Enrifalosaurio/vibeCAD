@@ -1,0 +1,29 @@
+appId: com.enrifalosaurio.vibecad
+productName: vibeCAD
+directories:
+  buildResources: resources
+  output: release
+
+files:
+  - '!src/*'
+  - '!docs/*'
+  - '!scripts/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{.env,.env.*,.npmrc,README.md,.gitignore}'
+
+# El Agent SDK arranca un binario nativo: no puede vivir dentro del asar
+asarUnpack:
+  - 'node_modules/@anthropic-ai/claude-agent-sdk*/**'
+
+linux:
+  target:
+    - AppImage
+    - deb
+  syncDesktopName: true
+  category: Graphics
+  maintainer: Enrique <enriquehilanderas@gmail.com>
+  icon: resources/icon.png
+  synopsis: Editor CAD paramétrico para vibecoding con Claude
+
+npmRebuild: false
