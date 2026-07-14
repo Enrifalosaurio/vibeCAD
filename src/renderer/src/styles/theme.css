@@ -116,8 +116,19 @@ pre {
   transition: background 0.15s ease;
 }
 
-.icon-button:hover {
+.icon-button:hover:not(:disabled) {
   background: var(--surface-2);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar-group {
+  display: flex;
+  gap: 6px;
+  -webkit-app-region: no-drag;
 }
 
 /* ---- Paneles ---- */
@@ -212,16 +223,11 @@ pre {
   cursor: not-allowed;
 }
 
-/* ---- Editor (placeholder M1) ---- */
+/* ---- Editor ---- */
 
-.code-view {
+.editor-container {
   flex: 1;
-  overflow: auto;
-  padding: 14px;
-  white-space: pre;
-  line-height: 1.55;
-  color: var(--text);
-  background: var(--surface);
+  min-height: 0; /* el editor hace scroll interno, el panel no crece */
 }
 
 /* ---- Viewport ---- */
