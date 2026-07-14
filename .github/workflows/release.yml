@@ -1,0 +1,47 @@
+# Compila los instaladores en su SO nativo y los sube a GitHub Releases.
+#
+# Uso: empuja un tag de versión →  git tag v0.1.0 && git push origin v0.1.0
+# El workflow crea una release en BORRADOR con los artefactos adjuntos;
+# revísala en GitHub → Releases, escribe las notas y pulsa "Publish".
+#
+# Cada instalador DEBE compilarse en su propio SO: el binario nativo del
+# Claude Agent SDK es una dependencia opcional por plataforma (npm ci solo
+# descarga la del sistema donde corre).
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch: # permite lanzarlo a mano desde la pestaña Actions
+
+permissions:
+  contents: write # necesario para crear la release y subir artefactos
+
+jobs:
+  release:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobación de tipos
+        run: npm run typecheck
+
+      - name: Compilar la app
+        run: npm run build
+
+      - name: Empaquetar y subir a la release
+        run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
