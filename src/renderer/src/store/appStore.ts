@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   DEFAULT_MODEL_CODE,
+  type AppliedResult,
   type CompileError,
   type CompileStats,
   type MeshData,
@@ -20,6 +21,13 @@ export interface CodeSnapshot {
   code: string
   ts: number
 }
+
+/** Elemento visual de la conversación del chat. */
+export type ChatItem =
+  | { id: number; kind: 'user'; text: string }
+  | { id: number; kind: 'assistant'; text: string; streaming: boolean }
+  | { id: number; kind: 'tool'; explanation: string }
+  | { id: number; kind: 'error'; message: string }
 
 function loadInitialTheme(): Theme {
   const saved = localStorage.getItem(THEME_KEY)
@@ -92,6 +100,13 @@ interface AppState {
   /** Tamaño de fuente del editor en px (persistido; zoom con botones o Ctrl+rueda). */
   editorFontSize: number
 
+  /** Conversación mostrada en el panel de chat. */
+  chatItems: ChatItem[]
+  /** Hay un turno de Claude en curso. */
+  chatBusy: boolean
+  /** Diálogo de ajustes (API key) abierto. */
+  settingsOpen: boolean
+
   toggleTheme: () => void
   toggleChatPanel: () => void
   toggleEditorPanel: () => void
@@ -99,10 +114,20 @@ interface AppState {
   adjustEditorFont: (delta: number | 'reset') => void
   /** Actualiza el código y recompila (debounce según el origen del cambio). */
   setCode: (code: string, source?: CodeSource) => void
-  /** Compila inmediatamente el código dado. */
-  compileNow: (code: string) => Promise<void>
+  /** Compila inmediatamente el código dado y devuelve el resumen (para Claude). */
+  compileNow: (code: string) => Promise<AppliedResult>
   undo: () => void
   redo: () => void
+
+  /* Chat (los handlers chat* los invoca chatBridge con eventos del main) */
+  sendChat: (text: string) => Promise<void>
+  cancelChat: () => void
+  applyClaudeCode: (code: string) => Promise<AppliedResult>
+  chatDeltaReceived: (delta: string) => void
+  chatToolCallReceived: (explanation: string) => void
+  chatFinished: () => void
+  chatFailed: (message: string) => void
+  setSettingsOpen: (open: boolean) => void
 }
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
@@ -119,6 +144,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   isCompiling: false,
   undoStack: [],
   redoStack: [],
+  chatItems: [],
+  chatBusy: false,
+  settingsOpen: false,
   ...loadUiPrefs(),
 
   toggleTheme: () => {
@@ -162,7 +190,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     const seq = ++compileSeq
     set({ isCompiling: true })
     const result = await compiler.compile(code)
-    if (seq !== compileSeq) return // hay una compilación más reciente en curso
+    if (seq !== compileSeq) {
+      // Hay una compilación más reciente en curso; este resultado ya no aplica a la UI
+      return result.ok ? { ok: true, stats: result.stats } : { ok: false, error: result.error }
+    }
 
     if (result.ok) {
       if (import.meta.env.DEV) {
@@ -178,12 +209,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       lastGoodCode = code
       restoring = false
       set({ meshData: result.mesh, stats: result.stats, compileError: null, isCompiling: false })
-    } else {
-      restoring = false
-      console.error('[vibecad] error de compilación:', result.error.message, result.error.line ?? '')
-      // Se conserva la última malla buena para no dejar el viewport vacío
-      set({ compileError: result.error, isCompiling: false })
+      return { ok: true, stats: result.stats }
     }
+
+    restoring = false
+    console.error('[vibecad] error de compilación:', result.error.message, result.error.line ?? '')
+    // Se conserva la última malla buena para no dejar el viewport vacío
+    set({ compileError: result.error, isCompiling: false })
+    return { ok: false, error: result.error }
   },
 
   undo: () => {
@@ -208,8 +241,84 @@ export const useAppStore = create<AppState>((set, get) => ({
     })
     restoring = true
     setCode(next.code, 'file')
-  }
+  },
+
+  /* ---- Chat con Claude ---- */
+
+  sendChat: async (text) => {
+    const trimmed = text.trim()
+    if (!trimmed || get().chatBusy) return
+    // El modo API necesita key; el modo Claude Code usa el login local
+    const provider = await window.vibecad.getProvider()
+    if (provider === 'api' && !(await window.vibecad.hasApiKey())) {
+      set({ settingsOpen: true })
+      return
+    }
+    set((s) => ({
+      chatItems: [...s.chatItems, { id: ++chatItemSeq, kind: 'user', text: trimmed }],
+      chatBusy: true
+    }))
+    // El main emite eventos chat:* durante el turno; chatBridge los enruta aquí
+    void window.vibecad.sendChat({ text: trimmed, currentCode: get().code })
+  },
+
+  cancelChat: () => {
+    if (get().chatBusy) window.vibecad.cancelChat()
+  },
+
+  applyClaudeCode: async (code) => {
+    set({ code })
+    clearTimeout(debounceTimer)
+    return get().compileNow(code)
+  },
+
+  chatDeltaReceived: (delta) => {
+    set((s) => {
+      const last = s.chatItems[s.chatItems.length - 1]
+      if (last?.kind === 'assistant' && last.streaming) {
+        return {
+          chatItems: [...s.chatItems.slice(0, -1), { ...last, text: last.text + delta }]
+        }
+      }
+      return {
+        chatItems: [...s.chatItems, { id: ++chatItemSeq, kind: 'assistant', text: delta, streaming: true }]
+      }
+    })
+  },
+
+  chatToolCallReceived: (explanation) => {
+    set((s) => ({
+      chatItems: [
+        ...closeStreaming(s.chatItems),
+        { id: ++chatItemSeq, kind: 'tool', explanation }
+      ]
+    }))
+  },
+
+  chatFinished: () => {
+    set((s) => ({ chatItems: closeStreaming(s.chatItems), chatBusy: false }))
+  },
+
+  chatFailed: (message) => {
+    set((s) => ({
+      chatItems: [...closeStreaming(s.chatItems), { id: ++chatItemSeq, kind: 'error', message }],
+      chatBusy: false
+    }))
+  },
+
+  setSettingsOpen: (open) => set({ settingsOpen: open })
 }))
+
+let chatItemSeq = 0
+
+/** Cierra el streaming del último mensaje del asistente, si lo hay. */
+function closeStreaming(items: ChatItem[]): ChatItem[] {
+  const last = items[items.length - 1]
+  if (last?.kind === 'assistant' && last.streaming) {
+    return [...items.slice(0, -1), { ...last, streaming: false }]
+  }
+  return items
+}
 
 // Aplica el tema inicial en cuanto se carga el store
 applyTheme(useAppStore.getState().theme)
