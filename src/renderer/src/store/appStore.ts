@@ -31,6 +31,49 @@ function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme
 }
 
+/* ---- Preferencias de UI persistidas (paneles y zoom del editor) ---- */
+
+const UI_PREFS_KEY = 'vibecad.ui'
+export const EDITOR_FONT_DEFAULT = 12.5
+export const EDITOR_FONT_MIN = 9
+export const EDITOR_FONT_MAX = 28
+
+interface UiPrefs {
+  chatVisible: boolean
+  editorVisible: boolean
+  editorFontSize: number
+}
+
+function loadUiPrefs(): UiPrefs {
+  const defaults: UiPrefs = { chatVisible: true, editorVisible: true, editorFontSize: EDITOR_FONT_DEFAULT }
+  try {
+    const raw = localStorage.getItem(UI_PREFS_KEY)
+    if (!raw) return defaults
+    const saved = JSON.parse(raw) as Partial<UiPrefs>
+    return {
+      chatVisible: saved.chatVisible !== false,
+      editorVisible: saved.editorVisible !== false,
+      editorFontSize:
+        typeof saved.editorFontSize === 'number'
+          ? Math.min(EDITOR_FONT_MAX, Math.max(EDITOR_FONT_MIN, saved.editorFontSize))
+          : defaults.editorFontSize
+    }
+  } catch {
+    return defaults
+  }
+}
+
+function saveUiPrefs(state: Pick<AppState, 'chatVisible' | 'editorVisible' | 'editorFontSize'>): void {
+  localStorage.setItem(
+    UI_PREFS_KEY,
+    JSON.stringify({
+      chatVisible: state.chatVisible,
+      editorVisible: state.editorVisible,
+      editorFontSize: state.editorFontSize
+    })
+  )
+}
+
 interface AppState {
   theme: Theme
   /** Código fuente del modelo — fuente única de verdad. */
@@ -43,8 +86,17 @@ interface AppState {
   /** Versiones compiladas anteriores a la actual (la actual no está en el stack). */
   undoStack: CodeSnapshot[]
   redoStack: CodeSnapshot[]
+  /** Visibilidad de los paneles laterales (persistida). */
+  chatVisible: boolean
+  editorVisible: boolean
+  /** Tamaño de fuente del editor en px (persistido; zoom con botones o Ctrl+rueda). */
+  editorFontSize: number
 
   toggleTheme: () => void
+  toggleChatPanel: () => void
+  toggleEditorPanel: () => void
+  /** Ajusta el zoom del editor en pasos (+1/−1) o restablece con 'reset'. */
+  adjustEditorFont: (delta: number | 'reset') => void
   /** Actualiza el código y recompila (debounce según el origen del cambio). */
   setCode: (code: string, source?: CodeSource) => void
   /** Compila inmediatamente el código dado. */
@@ -67,12 +119,33 @@ export const useAppStore = create<AppState>((set, get) => ({
   isCompiling: false,
   undoStack: [],
   redoStack: [],
+  ...loadUiPrefs(),
 
   toggleTheme: () => {
     const theme: Theme = get().theme === 'dark' ? 'light' : 'dark'
     localStorage.setItem(THEME_KEY, theme)
     applyTheme(theme)
     set({ theme })
+  },
+
+  toggleChatPanel: () => {
+    set((s) => ({ chatVisible: !s.chatVisible }))
+    saveUiPrefs(get())
+  },
+
+  toggleEditorPanel: () => {
+    set((s) => ({ editorVisible: !s.editorVisible }))
+    saveUiPrefs(get())
+  },
+
+  adjustEditorFont: (delta) => {
+    set((s) => ({
+      editorFontSize:
+        delta === 'reset'
+          ? EDITOR_FONT_DEFAULT
+          : Math.min(EDITOR_FONT_MAX, Math.max(EDITOR_FONT_MIN, s.editorFontSize + delta))
+    }))
+    saveUiPrefs(get())
   },
 
   setCode: (code, source = 'user') => {

@@ -131,20 +131,33 @@ pre {
   -webkit-app-region: no-drag;
 }
 
-/* ---- Paneles ---- */
+/* ---- Paneles (grupo redimensionable) ---- */
+
+.panel-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-host {
+  min-width: 0;
+  min-height: 0;
+}
 
 .panel {
   display: flex;
   flex-direction: column;
   background: var(--surface);
+  width: 100%;
+  height: 100%;
   min-height: 0;
 }
 
 .panel-header {
   display: flex;
   align-items: center;
+  gap: 8px;
   height: 38px;
-  padding: 0 14px;
+  padding: 0 10px 0 14px;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -154,18 +167,68 @@ pre {
   flex-shrink: 0;
 }
 
+.panel-header .spacer {
+  flex: 1;
+}
+
+.header-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.mini-button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Separador arrastrable entre paneles */
+.resize-handle {
+  width: 5px;
+  flex-shrink: 0;
+  background: var(--border);
+  background-clip: content-box;
+  padding: 0 2px;
+  transition: background-color 0.15s ease;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background-color: var(--accent);
+  background-clip: content-box;
+}
+
+.icon-button.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
 .chat-panel {
-  width: 320px;
   border-right: 1px solid var(--border);
 }
 
 .editor-panel {
-  width: 420px;
   border-left: 1px solid var(--border);
 }
 
 .viewport-panel {
-  flex: 1;
   background: var(--viewport-bg);
   position: relative;
 }

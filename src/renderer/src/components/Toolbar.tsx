@@ -13,6 +13,10 @@ export default function Toolbar(): React.JSX.Element {
   const canRedo = useAppStore((s) => s.redoStack.length > 0)
   const undo = useAppStore((s) => s.undo)
   const redo = useAppStore((s) => s.redo)
+  const chatVisible = useAppStore((s) => s.chatVisible)
+  const editorVisible = useAppStore((s) => s.editorVisible)
+  const toggleChatPanel = useAppStore((s) => s.toggleChatPanel)
+  const toggleEditorPanel = useAppStore((s) => s.toggleEditorPanel)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -56,6 +60,22 @@ export default function Toolbar(): React.JSX.Element {
         </button>
       </div>
       <div className="spacer" />
+      <div className="toolbar-group">
+        <button
+          className={`icon-button${chatVisible ? ' active' : ''}`}
+          onClick={toggleChatPanel}
+          title={chatVisible ? 'Ocultar panel de chat' : 'Mostrar panel de chat'}
+        >
+          ✳
+        </button>
+        <button
+          className={`icon-button${editorVisible ? ' active' : ''}`}
+          onClick={toggleEditorPanel}
+          title={editorVisible ? 'Ocultar editor de código' : 'Mostrar editor de código'}
+        >
+          ‹›
+        </button>
+      </div>
       <button
         className="icon-button"
         onClick={toggleTheme}
