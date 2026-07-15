@@ -11,6 +11,10 @@ release/
 # Electron
 .electron-builder-cache/
 
+# VitePress (sitio de documentación)
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+
 # Entorno / secretos
 .env
 .env.*

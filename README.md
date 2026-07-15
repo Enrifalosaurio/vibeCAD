@@ -4,7 +4,7 @@
 
 vibeCAD es una aplicación de escritorio donde el modelo 3D **es código**. Puedes pedir cambios en lenguaje natural a través de un chat con Claude — *"hazle un agujero de 5 mm en el centro"* — y Claude edita el código paramétrico del modelo, que se re-renderiza al instante en el viewport 3D. También puedes editar el código a mano en el editor integrado. Interfaz limpia y minimalista, inspirada en la app de Claude.
 
-> Estado: 🚧 en desarrollo — ver [docs/PLAN.md](docs/PLAN.md) para el plan de ejecución e hitos.
+> 📚 **[Documentación](https://enrifalosaurio.github.io/vibeCAD/)** — guía de uso del CAD y guía de contribución (fuente en [docs/](docs/)).
 
 ## Características
 
@@ -24,7 +24,7 @@ const pieza = difference(base, hole.translate(20, 10, 0));
 render(pieza.union(sphere(8).translate(-20, 0, 10)));
 ```
 
-Unidades en mm, eje Z hacia arriba. DSL completo: primitivas (`box`, `cylinder`, `sphere`), 2D→3D (`extrude`, `revolve`), booleanas (`union`, `difference`, `intersection`, `hull`) y transformaciones encadenables (`.translate()`, `.rotate()`, `.scale()`, `.mirror()`).
+Unidades en mm, eje Z hacia arriba. DSL completo: primitivas (`box`, `cylinder`, `sphere`), 2D→3D (`extrude`, `revolve`), booleanas (`union`, `difference`, `intersection`, `hull`) y transformaciones encadenables (`.translate()`, `.rotate()`, `.scale()`, `.mirror()`). Tutorial, recetas y referencia en la **[documentación](https://enrifalosaurio.github.io/vibeCAD/)**.
 
 ## Stack
 
@@ -37,29 +37,32 @@ Unidades en mm, eje Z hacia arriba. DSL completo: primitivas (`box`, `cylinder`,
 | Editor de código | Monaco |
 | IA | Claude API (`@anthropic-ai/sdk`) o Claude Code local (`@anthropic-ai/claude-agent-sdk`) |
 
+## Instalación
+
+Descarga el instalador de tu sistema desde **[Releases](https://github.com/Enrifalosaurio/vibeCAD/releases)**:
+
+### Linux
+
+- **AppImage** (`vibeCAD-<versión>.AppImage`): no necesita instalación.
+  ```bash
+  chmod +x vibeCAD-*.AppImage
+  ./vibeCAD-*.AppImage
+  ```
+- **.deb** (Debian/Ubuntu y derivadas): `vibecad_<versión>_amd64.deb`.
+  ```bash
+  sudo apt install ./vibecad_*_amd64.deb
+  ```
+
+### Windows
+
+Descarga `vibeCAD-Setup-<versión>.exe` y ejecútalo; el instalador deja elegir la carpeta de destino.
+
+Para usar el chat con Claude, la app pide configuración en el primer arranque (Ajustes): una API key de Anthropic, o bien la sesión local de Claude Code si ya lo tienes instalado y con la suscripción iniciada — ambas se explican en la app al elegir el modo.
+
 ## Desarrollo
 
-Requisitos: Node.js 20+.
-
-```bash
-npm install
-npm run dev        # arranca la app en modo desarrollo
-npm run typecheck  # comprobación de tipos
-npm run build      # compila main/preload/renderer a out/
-npm run package    # genera AppImage y .deb en release/
-```
-
-Para usar el chat hay dos modalidades (seleccionables en Ajustes):
-
-- **API de Anthropic**: con tu [API key](https://platform.claude.com/); se guarda cifrada localmente (Electron `safeStorage`) y nunca sale de tu máquina salvo hacia la API de Anthropic. Modelo configurable (Opus 4.8 por defecto).
-- **Claude Code local** (uso personal): usa la sesión de Claude Code de tu equipo y los límites de tu suscripción Pro/Max. Requiere haber iniciado sesión con `claude` en una terminal.
-
-## Arquitectura (resumen)
-
-- **Main process**: cliente de Anthropic (la API key nunca llega al renderer), loop agéntico con streaming, diálogos de archivo.
-- **Renderer**: React + viewport + Monaco. El código del modelo se ejecuta en un **Web Worker sandboxed** con watchdog de timeout; los errores de compilación (con número de línea) se devuelven a Claude para que se auto-corrija.
-- Detalle completo en [docs/PLAN.md](docs/PLAN.md).
+¿Quieres ejecutar vibeCAD desde el código fuente o contribuir? La guía completa (entorno, arquitectura, flujo de ramas y releases) está en la **[documentación de contribución](https://enrifalosaurio.github.io/vibeCAD/contribuir/)**.
 
 ## Licencia
 
-MIT
+[MIT](LICENSE)
